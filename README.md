@@ -1,5 +1,7 @@
 # NeoStella
 
+<img src="assets/neostella-logo.png" alt="NeoStella logo" width="160">
+
 NeoStella exposes the chess engine in Atari’s 1979 **Video Chess** cartridge through UCI. It runs the supplied cartridge in a headless 6507 environment and includes a C++17 translation generated locally from the same ROM. Emulation is the default.
 
 **Supply your own copy of the Atari Video Chess ROM.** NeoStella requires the matching 4 KiB cartridge dump for Original and Xtreme. Place it at `video_chess/Video Chess.bin` or choose its location with `--rom`.
@@ -63,3 +65,9 @@ See [Reverse engineering](docs/reverse-engineering.md) and [Fidelity measurement
 ## License
 
 NeoStella's source and documentation are licensed under the [GNU General Public License, version 3](LICENSE) (`GPL-3.0-only`). The Atari Video Chess ROM is separate and is required as a local input.
+
+## Non-affiliation and rights inquiries
+
+NeoStella is an independent project. It has no affiliation with or endorsement from Atari or the rights holders of Atari Video Chess. Atari and Video Chess are referenced to identify the original console and cartridge.
+
+Rights holders can direct inquiries to [voccccc.github.unruffled404@aleeas.com](mailto:voccccc.github.unruffled404@aleeas.com).

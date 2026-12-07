@@ -8,6 +8,13 @@ add_library(neostella_core STATIC src/machine.cpp src/chess.cpp)
 target_include_directories(neostella_core PUBLIC src)
 add_executable(neostella src/main.cpp)
 target_link_libraries(neostella PRIVATE Threads::Threads neostella_core)
+if(WIN32)
+    enable_language(RC)
+    target_sources(neostella PRIVATE assets/neostella.rc)
+    target_include_directories(neostella PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/assets")
+    set_property(SOURCE assets/neostella.rc APPEND PROPERTY OBJECT_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/neostella.ico")
+endif()
 install(TARGETS neostella RUNTIME DESTINATION bin)
 set(NEOSTELLA_ROM "${CMAKE_CURRENT_SOURCE_DIR}/video_chess/Video Chess.bin"
     CACHE FILEPATH "Local ROM used to generate the native C++ backend")

@@ -87,10 +87,16 @@ try {
     Write-Host 'Translating the cartridge locally...'
     & $Python (Join-Path $PSScriptRoot 'translate.py') $Rom --native (Join-Path $work 'native.generated.inc')
     if ($LASTEXITCODE -ne 0) { throw 'ROM translation failed.' }
+    $assets = Join-Path $source 'assets'
+    $resource = Join-Path $work 'neostella.res'
+    $resourceCompiler = Join-Path (Split-Path $Clang -Parent) 'llvm-rc.exe'
+    & $resourceCompiler /I $assets /FO $resource (Join-Path $assets 'neostella.rc')
+    if ($LASTEXITCODE -ne 0) { throw 'Windows icon compilation failed.' }
+
     $built = Join-Path $work 'neostella-native.exe'
     & $Clang -std=c++17 -O3 -static -pthread -DNEOSTELLA_NATIVE=1 -DNEOSTELLA_DEFAULT_NATIVE=1 -I $work `
         (Join-Path $source 'src/main.cpp') (Join-Path $source 'src/machine.cpp') `
-        (Join-Path $source 'src/chess.cpp') -o $built
+        (Join-Path $source 'src/chess.cpp') $resource -o $built
     if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $built -PathType Leaf)) {
         throw 'Native compilation failed.'
     }
