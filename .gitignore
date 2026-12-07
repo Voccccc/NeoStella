@@ -1,0 +1,4 @@
+/build*/
+/video_chess/*.bin
+*.bin
+/docs/disassembly.generated.txt
