@@ -1,4 +1,5 @@
 /build*/
 /video_chess/*.bin
 *.bin
+/neostella-native.exe
 /docs/disassembly.generated.txt

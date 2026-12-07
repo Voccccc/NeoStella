@@ -25,6 +25,12 @@ CMake uses `video_chess/Video Chess.bin` by default. Set `-DNEOSTELLA_ROM=/path/
 
 The supported cartridge is 4,096 bytes with SHA-256 `d44f2a115393b0a6cbcd5398d62369e652f3670a9ee585883d183e740edad0f7`. Keep the ROM and locally generated artifacts out of source distributions.
 
+### One-click Native build on Windows x86-64
+
+Extract the Windows release ZIP to a writable folder, double-click `Build Native.cmd`, and select your matching local ROM. The first run downloads about 200 MiB of pinned, checksum-verified LLVM-MinGW and Python tools. Later builds reuse the local tool cache. The translator runs locally and creates `neostella-native.exe` alongside the launcher.
+
+Add the new executable to your UCI GUI and set `ROM` to the path of your cartridge dump. This executable defaults to Native and still reads data from the local ROM at runtime. Keep both files on your machine.
+
 ## UCI
 
 | Command or option | Behavior |

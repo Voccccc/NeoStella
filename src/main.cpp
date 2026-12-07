@@ -12,6 +12,12 @@ namespace {
 
 using namespace neo;
 
+#ifdef NEOSTELLA_DEFAULT_NATIVE
+constexpr bool defaultNative = true;
+#else
+constexpr bool defaultNative = false;
+#endif
+
 void probe(const Rom& rom, const Position& pos, Settings settings) {
     const auto result = search(rom, pos, settings);
     std::cout << result.move << ' ' << result.instructions << ' ' << result.cycles << ' '
@@ -30,7 +36,7 @@ public:
 private:
     std::filesystem::path path;
     Position position = Position::parse(startFen);
-    Settings settings;
+    Settings settings{1, 0, defaultNative};
     std::mutex output;
     std::thread worker;
     std::atomic<bool> stopped{};
@@ -145,7 +151,8 @@ void Uci::run() {
             if (key == "uci") {
                 print("id name NeoStella");
                 print("id author NeoStella contributors");
-                print(std::string("option name Backend type combo default Emulation var Emulation") +
+                print(std::string("option name Backend type combo default ") +
+                      (defaultNative ? "Native" : "Emulation") + " var Emulation" +
                       (Machine::hasNative() ? " var Native" : ""));
                 print("option name Variant type combo default Original var Original var Xtreme");
                 print("option name Difficulty type spin default 1 min 1 max 8");
