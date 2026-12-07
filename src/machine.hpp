@@ -34,11 +34,14 @@ struct Machine {
     unsigned timerDivider{1};
     std::uint64_t timerStart{};
     bool waitSync{};
+    const Rom* f8Bank0{};
+    unsigned cartridgeBank{1};
+    unsigned bankSwitches{};
 
     Byte& mem(unsigned address) { return ram[address & 127]; }
-    Byte read(Word address) const;
+    Byte read(Word address);
     void write(Word address, Byte value);
-    Word pair(Word address) const;
+    Word pair(Word address);
     void reset();
     void step();
     template<Op op, Mode mode> unsigned translated(Word operand, Word next, int ticks);
@@ -57,7 +60,8 @@ struct Machine {
     void compare(Byte lhs, Byte rhs);
     void push(Byte value);
     Byte pop();
-    Word address(Mode mode, Word operand, bool& crossed) const;
+    Word address(Mode mode, Word operand, bool& crossed);
+    void selectCartridgeBank(Word address);
     void finish(int ticks);
     void execute(Op op, Mode mode, Word operand, int ticks);
 };

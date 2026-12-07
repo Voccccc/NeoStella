@@ -26,3 +26,9 @@ The first trace diverged at the square scanner around `$fa6b`. Injection had ove
 ## Evidence limits
 
 The match rate covers the listed test corpus. The native path shares CPU arithmetic and bus primitives with emulation, and the controller path uses the same headless model. Hardware-level timing, the full UI/graphics behavior, and independent verification against a physical console remain unverified. FEN positions enter a deterministic reconstructed state. White-to-move results use the documented rank reflection and color exchange. The console cross-check covers a normal Black response to one opening move at variation 1.
+
+## Xtreme checks
+
+Tests cover both read- and write-triggered F8 switching and assert two bank changes per Xtreme search. Variations 4 and 5 exercise the original depth-table addresses that overlap the bank-selection hotspots. A variation 7 endgame checks that at the depth ceiling the search has the same move, final RAM, instruction count, and modeled cycles as Original after the extension returns. The UCI test selects Xtreme and checks its result against the standalone Xtreme probe.
+
+At the starting position with variation 1 and frame seed 0, Original used effective depths 0/2 and 559,572 instructions. Xtreme used 1/3 and 1,679,159 instructions, including the banked extension. Both selected `e2e4`. These measurements describe depth and execution, with playing strength unevaluated.

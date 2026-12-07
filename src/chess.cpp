@@ -1,5 +1,6 @@
 #include "chess.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cstdlib>
 #include <optional>
@@ -39,6 +40,55 @@ unsigned rightsFor(int sq) {
     case 63: return 1;
     default: return 0;
     }
+}
+
+const Rom& xtremeBank() {
+    static const Rom bank = [] {
+        Rom image{};
+        constexpr Byte routine[] = {
+            0xa5, 0xd2,       // LDA $d2  ; maximum depth
+            0xc9, 0x08,       // CMP #8
+            0xb0, 0x02,       // BCS maximum_set
+            0xe6, 0xd2,       // INC $d2
+            0xa5, 0xd9,       // maximum_set: LDA $d9  ; full-width depth
+            0xc9, 0x07,       // CMP #7
+            0xb0, 0x02,       // BCS width_set
+            0xe6, 0xd9,       // INC $d9
+            0x4c, 0xfa, 0x00  // width_set: JMP $00fa
+        };
+        std::copy(std::begin(routine), std::end(routine), image.begin());
+        return image;
+    }();
+    return bank;
+}
+
+unsigned enterXtremeBank(Machine& m) {
+    // Execute from RIOT RAM during each switch so fetching the next instruction
+    // remains valid when the cartridge window changes banks.
+    constexpr Byte trampoline[] = {
+        0xad, 0xf8, 0xff, // $f4: LDA $fff8, select the extension bank
+        0x4c, 0x00, 0xf0, // $f7: JMP $f000, execute the extension
+        0xad, 0xf9, 0xff, // $fa: LDA $fff9, reselect the original bank
+        0x4c, 0x74, 0xf5  // $fd: JMP $f574, begin cartridge search
+    };
+    std::array<Byte, sizeof trampoline> saved;
+    auto first = m.ram.begin() + (0xf4 & 127);
+    std::copy_n(first, saved.size(), saved.begin());
+    std::copy(std::begin(trampoline), std::end(trampoline), first);
+    const Byte a = m.a, p = m.p;
+    m.f8Bank0 = &xtremeBank();
+    m.pc = 0xf4;
+    unsigned instructions = 0;
+    while (m.pc != 0xf574 && instructions < 16) {
+        m.step();
+        ++instructions;
+    }
+    if (m.pc != 0xf574 || m.cartridgeBank != 1 || m.bankSwitches != 2)
+        throw std::runtime_error("Xtreme extension failed to return to the original bank");
+    std::copy(saved.begin(), saved.end(), first);
+    m.a = a;
+    m.p = p;
+    return instructions;
 }
 
 } // namespace
@@ -214,6 +264,8 @@ Result search(const Rom& rom, const Position& pos, Settings settings, const std:
             m.mem(0xf1) = static_cast<Byte>(settings.frame >> 8);
         }
         if (m.pc == 0xf574) {
+            if (settings.xtreme && !entered)
+                result.instructions += enterXtremeBank(m);
             if (onEntry) onEntry(m);
             result.maxDepth = m.mem(0xd2);
             result.fullDepth = m.mem(0xd9);
@@ -242,8 +294,10 @@ Result search(const Rom& rom, const Position& pos, Settings settings, const std:
         }
         if (m.pc == 0xf00f || m.pc < 0xf000 || (!entered && result.instructions > 1000000))
             throw std::runtime_error("cartridge left the expected search path");
-        if (!settings.native) {
+        if (!settings.native || settings.xtreme) {
             m.step();
+            if (settings.xtreme && m.cartridgeBank != 1)
+                throw std::runtime_error("unexpected F8 bank change during Xtreme search");
             ++result.instructions;
             continue;
         }
@@ -270,6 +324,7 @@ Result search(const Rom& rom, const Position& pos, Settings settings, const std:
     }
     result.state = m.ram;
     result.cycles = m.cycles;
+    result.bankSwitches = m.bankSwitches;
     result.searchInstructions = result.instructions - result.searchInstructions;
     result.searchCycles = result.cycles - result.searchCycles;
     return result;

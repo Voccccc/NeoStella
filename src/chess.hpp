@@ -25,12 +25,14 @@ struct Settings {
     unsigned frame{};
     bool native{};
     bool verify{};
+    bool xtreme{};
 };
 
 struct Result {
     std::string move{"0000"};
     std::uint64_t instructions{}, cycles{};
     std::uint64_t searchInstructions{}, searchCycles{};
+    unsigned bankSwitches{};
     Byte score{}, source{}, destination{}, ordinal{}, maxDepth{}, fullDepth{};
     std::array<Byte, 128> state{};
 };

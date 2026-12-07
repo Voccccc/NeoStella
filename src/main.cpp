@@ -68,6 +68,8 @@ void Uci::setOption(std::istringstream& command) {
     } else if (option == "Backend" && value == "Native") {
         if (!Machine::hasNative()) throw std::runtime_error("native backend requires a local ROM at build time");
         settings.native = true;
+    } else if (option == "Variant" && (value == "Original" || value == "Xtreme")) {
+        settings.xtreme = value == "Xtreme";
     } else {
         throw std::runtime_error("unsupported option or option value");
     }
@@ -114,6 +116,8 @@ void Uci::go(std::istringstream& command) {
         return;
     }
     if (mapped) print("info string go limits map to the selected cartridge difficulty");
+    if (settings.xtreme && settings.native)
+        print("info string Xtreme uses Emulation for F8 bank switching");
     stopped.store(false, std::memory_order_relaxed);
     worker = std::thread([this, romPath = path, pos = position, options = settings, waitForStop] {
         try {
@@ -143,6 +147,7 @@ void Uci::run() {
                 print("id author NeoStella contributors");
                 print(std::string("option name Backend type combo default Emulation var Emulation") +
                       (Machine::hasNative() ? " var Native" : ""));
+                print("option name Variant type combo default Original var Original var Xtreme");
                 print("option name Difficulty type spin default 1 min 1 max 8");
                 print("option name FrameSeed type spin default 0 min 0 max 65535");
                 print("option name ROM type string default " + path.u8string());
@@ -183,14 +188,15 @@ int main(int argc, char** argv) {
             if (frame < 0 || frame > 65535) throw std::runtime_error("frame seed out of range");
             settings.frame = static_cast<unsigned>(frame);
             const std::string_view backend = argv[i + 1];
-            if (backend != "emulation" && backend != "native" && backend != "verify")
-                throw std::runtime_error("unknown backend");
-            settings.native = backend != "emulation";
+            if (backend != "emulation" && backend != "native" && backend != "verify" && backend != "xtreme")
+                throw std::runtime_error("unknown probe mode");
+            settings.native = backend == "native" || backend == "verify";
             settings.verify = backend == "verify";
+            settings.xtreme = backend == "xtreme";
             probe(loadRom(romPath), Position::parse(argv[i + 4]), settings);
             return 0;
         }
-        throw std::runtime_error("usage: neostella [--rom PATH] [--probe emulation|native|verify LEVEL FRAME FEN]");
+        throw std::runtime_error("usage: neostella [--rom PATH] [--probe emulation|native|verify|xtreme LEVEL FRAME FEN]");
     } catch (const std::exception& error) {
         std::cerr << "NeoStella: " << error.what() << '\n';
         return 1;

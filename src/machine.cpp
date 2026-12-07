@@ -39,9 +39,22 @@ int length(Mode mode) {
     }
 }
 
-Byte Machine::read(Word address) const {
+void Machine::selectCartridgeBank(Word address) {
+    if (!f8Bank0 || (address != 0x1ff8 && address != 0x1ff9)) return;
+    const unsigned bank = address & 1;
+    if (bank != cartridgeBank) {
+        cartridgeBank = bank;
+        ++bankSwitches;
+    }
+}
+
+Byte Machine::read(Word address) {
     address &= 0x1fff;
-    if (address & 0x1000) return rom[address & 0xfff];
+    if (address & 0x1000) {
+        selectCartridgeBank(address);
+        const auto& bank = cartridgeBank == 1 ? rom : *f8Bank0;
+        return bank[address & 0xfff];
+    }
     if (!(address & 0x80)) {
         if ((address & 15) == 12 || (address & 15) == 13) return trigger;
         return 0;
@@ -63,7 +76,10 @@ Byte Machine::read(Word address) const {
 
 void Machine::write(Word address, Byte value) {
     address &= 0x1fff;
-    if (address & 0x1000) return;
+    if (address & 0x1000) {
+        selectCartridgeBank(address);
+        return;
+    }
     if (!(address & 0x80)) {
         if ((address & 63) == 2) waitSync = true;
         return;
@@ -80,8 +96,9 @@ void Machine::write(Word address, Byte value) {
     }
 }
 
-Word Machine::pair(Word address) const {
-    return read(address) | (read(static_cast<Word>(address + 1)) << 8);
+Word Machine::pair(Word address) {
+    const Byte low = read(address);
+    return low | (read(static_cast<Word>(address + 1)) << 8);
 }
 
 void Machine::reset() {
@@ -146,9 +163,10 @@ void Machine::compare(Byte lhs, Byte rhs) {
 void Machine::push(Byte value) { write(0x100 | s--, value); }
 Byte Machine::pop() { return read(0x100 | ++s); }
 
-Word Machine::address(Mode mode, Word operand, bool& crossed) const {
+Word Machine::address(Mode mode, Word operand, bool& crossed) {
     const auto zeroPair = [&](Byte low) {
-        return static_cast<Word>(read(low) | (read(static_cast<Byte>(low + 1)) << 8));
+        const Byte lowByte = read(low);
+        return static_cast<Word>(lowByte | (read(static_cast<Byte>(low + 1)) << 8));
     };
     Word base = operand, result = operand;
     switch (mode) {
@@ -158,8 +176,10 @@ Word Machine::address(Mode mode, Word operand, bool& crossed) const {
     case Mode::k: base = zeroPair(static_cast<Byte>(operand)); result = base + y; break;
     case Mode::X: result = base + x; break;
     case Mode::Y: result = base + y; break;
-    case Mode::d:
-        return read(base) | (read((base & 0xff00) | static_cast<Byte>(base + 1)) << 8);
+    case Mode::d: {
+        const Byte low = read(base);
+        return low | (read((base & 0xff00) | static_cast<Byte>(base + 1)) << 8);
+    }
     default: break;
     }
     crossed = (result ^ base) & 0xff00;

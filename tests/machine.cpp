@@ -34,6 +34,39 @@ void silicon() {
     m.write(2, 0);
     m.finish(3);
     require(m.cycles == 304, "WSYNC stall");
+
+    Rom bank0{};
+    bank0[0x000] = 0x11;
+    bank0[0xff8] = 0x42;
+    require(m.read(0xfff8) == 0 && m.bankSwitches == 0, "flat cartridge has no hotspots");
+    m.f8Bank0 = &bank0;
+    require(m.read(0xfff8) == 0x42 && m.read(0xf000) == 0x11,
+            "F8 read selects bank zero before returning data");
+    m.write(0x1ff9, 0xff);
+    require(m.read(0xf000) == 0 && m.bankSwitches == 2, "F8 write reselects bank one");
+}
+
+void xtreme(const Rom& rom) {
+    auto compare = [&](const Position& pos, int level, bool capped) {
+        Settings settings{level, 64};
+        const auto stock = search(rom, pos, settings);
+        settings.xtreme = true;
+        const auto extended = search(rom, pos, settings);
+        require(stock.bankSwitches == 0 && extended.bankSwitches == 2, "Xtreme round-trip bank changes");
+        require(extended.maxDepth == stock.maxDepth + !capped &&
+                extended.fullDepth == stock.fullDepth + !capped, "Xtreme depth adjustment");
+        require(extended.instructions > stock.instructions && extended.cycles > stock.cycles,
+                "Xtreme extension executed on the 6507");
+        if (capped)
+            require(extended.move == stock.move && extended.state == stock.state &&
+                    extended.searchInstructions == stock.searchInstructions &&
+                    extended.searchCycles == stock.searchCycles, "Xtreme ceiling preserves stock search");
+    };
+    const auto position = Position::parse("8/8/8/8/4k3/8/3q4/4K3 w - - 0 40");
+    // Both 4 and 5 read nominal difficulty bytes at F8 hotspot addresses.
+    compare(position, 4, false);
+    compare(position, 5, false);
+    compare(position, 7, true);
 }
 
 void history() {
@@ -141,6 +174,7 @@ int main(int argc, char** argv) {
         boot(rom);
         controllerAgainstInjection(rom, 0);
         controllerAgainstInjection(rom, 23);
+        xtreme(rom);
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

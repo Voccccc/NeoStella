@@ -61,3 +61,16 @@ The headless model supplies CPU instruction cycles, RIOT RAM and timer intervals
 ## Native path
 
 The generator follows direct branch/call targets from the injection entry and emits C++ with static opcodes, operands, and instruction continuations. The translated dispatcher performs no instruction-byte fetch. The displacement decoder, low-nibble board transfer, and signed capture scorer have handwritten C++ routine implementations. The remaining search, move generation, pruning, evaluation, and setup execute as instruction-level C++ translations with the original addresses, tables, and fixed-width state. ROM data reads remain intact. The translator and emulator share arithmetic and bus primitives, so comparison cannot expose a defect common to those primitives. Full graphics and peripheral behavior remain outside the reconstruction.
+
+## Xtreme bank switching
+
+Xtreme maps the user-supplied cartridge as bank 1 and the new extension as bank 0. F8 provides two 4 KiB banks and selects them on reads or writes at physical `$1ff8` and `$1ff9`. One extension bank is enough for the depth routine, so the mode uses 8 KiB. [Stella F8 cartridge reference](https://github.com/stella-emu/stella/blob/master/src/emucore/CartF8.hxx)
+
+| Stage | Behavior |
+| --- | --- |
+| Original setup | Run the cartridge’s setup with the flat 4 KiB map. Variations 4 and 5 read their depth bytes at `$fff8` and `$fff9`, which also serve as F8 hotspots |
+| Entry at `$f574` | The host enables F8 and starts a temporary RIOT RAM trampoline at `$00f4`. Its read from `$fff8` selects bank 0, then it jumps to `$f000` |
+| Extension bank | Authored 6507 code increments `$d2` up to 8 and `$d9` up to 7. It returns to RIOT RAM at `$00fa` |
+| Return | The trampoline reads `$fff9` to select bank 1 and jumps to `$f574`. The host restores the borrowed RAM bytes, accumulator, and flags. The original search uses the adjusted depths |
+
+This entry sequence depends on NeoStella to overlay F8 after the original depth-table reads and to restore the trampoline’s scratch state. The configured banks are a UCI extension, and a bootable console cartridge would require a separate loader and table relocation. The extension leaves the search algorithm in bank 1 and charges its own instructions and cycles to the probe result.

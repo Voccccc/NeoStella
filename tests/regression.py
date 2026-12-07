@@ -54,6 +54,7 @@ def uci():
             if line.strip() == "uciok":
                 break
         assert transcript[-1].strip() == "uciok"
+        assert any("default Original var Original var Xtreme" in line for line in transcript)
         send("isready")
         until("readyok")
         send("position startpos moves e2e4")
@@ -66,6 +67,13 @@ def uci():
             send("go wtime 1000 btime 1000")
             until("info string go limits")
             assert until("bestmove ") == "bestmove " + probe(EP_WHITE, 1, 64)[0]
+        else:
+            send("setoption name FrameSeed value 64")
+        send("setoption name Variant value Xtreme")
+        send("position fen " + TACTIC)
+        send("go")
+        assert until("bestmove ") == "bestmove " + probe(TACTIC, 1, 64, "xtreme")[0]
+        send("setoption name Variant value Original")
         send("position startpos moves e2e5")
         until("info string invalid history move")
         send("go searchmoves e7e5")
